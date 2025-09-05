@@ -5,32 +5,7 @@
 # 创建项目目录结构
 mkdir -p auv_project/{configs,src/{simulator,perception,planners,safety,irl,utils,experiments},results,scripts}
 
-# ==================== README.md ====================
-cat > auv_project/README.md << 'EOF'
-# AUV 智能决策系统
 
-基于积分强化学习(IRL)的AUV路径规划与欠驱动控制融合系统
-
-## 系统架构
-- **全局规划**: RRT* + 带硬约束的二阶CHOMP
-- **局部规划**: 基于有限感知的MPPI/iLQR
-- **安全保障**: CBF-QP安全滤波器
-- **智能控制**: IRL策略网络实现路径跟踪
-
-## 安装依赖
-```bash
-pip install -r requirements.txt
-```
-
-## 运行
-```bash
-# 训练IRL控制器
-python src/experiments/train_irl.py
-
-# 测试完整流程
-python src/experiments/test_pipeline.py
-```
-EOF
 
 # ==================== requirements.txt ====================
 cat > auv_project/requirements.txt << 'EOF'
@@ -45,112 +20,6 @@ tqdm>=4.62.0
 tensorboard>=2.7.0
 EOF
 
-# ==================== src/utils/common.py ====================
-cat > auv_project/src/utils/common.py << 'EOF'
-"""
-通用工具函数、日志记录和可视化功能
-"""
-import numpy as np
-import matplotlib.pyplot as plt
-from mpl_toolkits.mplot3d import Axes3D
-import logging
-from datetime import datetime
-import os
-from typing import List, Dict, Optional, Tuple
-import yaml
-
-def setup_logger(name: str, log_file: str, level=logging.INFO):
-    """设置日志记录器"""
-    formatter = logging.Formatter('%(asctime)s - %(name)s - %(levelname)s - %(message)s')
-    
-    handler = logging.FileHandler(log_file)
-    handler.setFormatter(formatter)
-    
-    logger = logging.getLogger(name)
-    logger.setLevel(level)
-    logger.addHandler(handler)
-    
-    # 添加控制台输出
-    console = logging.StreamHandler()
-    console.setFormatter(formatter)
-    logger.addHandler(console)
-    
-    return logger
-
-def load_config(config_path: str) -> dict:
-    """加载配置文件"""
-    with open(config_path, 'r', encoding='utf-8') as f:
-        return yaml.safe_load(f)
-
-def save_results(data: dict, results_dir: str, experiment_name: str):
-    """保存实验结果"""
-    timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-    filename = f"{experiment_name}_{timestamp}.npz"
-    filepath = os.path.join(results_dir, filename)
-    
-    os.makedirs(results_dir, exist_ok=True)
-    np.savez_compressed(filepath, **data)
-    
-    return filepath
-
-class Visualizer:
-    """可视化工具类"""
-    
-    def __init__(self, figsize: Tuple[int, int] = (12, 8)):
-        self.figsize = figsize
-        
-    def plot_trajectory_3d(self, trajectory: np.ndarray, 
-                          obstacles: Optional[List] = None,
-                          title: str = "3D轨迹"):
-        """绘制3D轨迹"""
-        fig = plt.figure(figsize=self.figsize)
-        ax = fig.add_subplot(111, projection='3d')
-        
-        # 绘制轨迹
-        ax.plot(trajectory[:, 0], trajectory[:, 1], trajectory[:, 2], 
-                'b-', linewidth=2, label='轨迹')
-        ax.scatter(trajectory[0, 0], trajectory[0, 1], trajectory[0, 2], 
-                  c='g', s=100, label='起点')
-        ax.scatter(trajectory[-1, 0], trajectory[-1, 1], trajectory[-1, 2], 
-                  c='r', s=100, label='终点')
-        
-        # 绘制障碍物
-        if obstacles:
-            for obs in obstacles:
-                if obs['type'] == 'sphere':
-                    self._draw_sphere(ax, obs['center'], obs['radius'])
-                    
-        ax.set_xlabel('X (m)')
-        ax.set_ylabel('Y (m)')
-        ax.set_zlabel('Z (m)')
-        ax.set_title(title)
-        ax.legend()
-        ax.grid(True)
-        
-        plt.tight_layout()
-        return fig
-        
-    def _draw_sphere(self, ax, center, radius, alpha=0.3, color='red'):
-        """绘制球形障碍物"""
-        u = np.linspace(0, 2 * np.pi, 20)
-        v = np.linspace(0, np.pi, 20)
-        x = radius * np.outer(np.cos(u), np.sin(v)) + center[0]
-        y = radius * np.outer(np.sin(u), np.sin(v)) + center[1]
-        z = radius * np.outer(np.ones(np.size(u)), np.cos(v)) + center[2]
-        
-        ax.plot_surface(x, y, z, alpha=alpha, color=color)
-        
-    def plot_training_curves(self, metrics: Dict[str, List[float]], 
-                           save_path: Optional[str] = None):
-        """绘制训练曲线"""
-        fig, axes = plt.subplots(2, 2, figsize=self.figsize)
-        axes = axes.flatten()
-        
-        for i, (metric_name, values) in enumerate(metrics.items()):
-            if i >= 4:
-                break
-                
-            axes[i].plot(values)
 # ==================== configs/default.yaml ====================
 cat > auv_project/configs/default.yaml << 'EOF'
 # AUV系统配置文件
